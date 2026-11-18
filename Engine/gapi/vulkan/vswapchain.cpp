@@ -48,17 +48,6 @@ void VSwapchain::WindowRelease::operator()(ANativeWindow* w) const noexcept {
   }
 #endif
 
-static VkResult VKAPI_CALL vkxRevertFence(VkDevice device, VkFence* pFence) {
-  // HACK: revert fence state to signaled
-  VkFenceCreateInfo fenceInfo = {};
-  fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-  fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-
-  vkDestroyFence(device, *pFence, nullptr);
-  *pFence = VK_NULL_HANDLE;
-  return vkCreateFence(device,&fenceInfo,nullptr,pFence);
-  }
-
 static VkResult vkAcquireNextImageDBG(
     VkDevice                                    device,
     VkSwapchainKHR                              swapchain,
@@ -121,8 +110,13 @@ VSwapchain::FenceList::~FenceList() {
     vkDestroyFence(dev,data[i],nullptr);
   }
 
-void VSwapchain::FenceList::waitAll() {
-  if(size>0)
+void VSwapchain::FenceList::waitAll(uint32_t skip) {
+  if(skip<size) {
+    for(uint32_t i=0; i<size; ++i)
+      if(i!=skip)
+        vkWaitForFences(dev, 1, &data[i], VK_TRUE, std::numeric_limits<uint64_t>::max());
+    }
+  else if(size>0)
     vkWaitForFences(dev, size, data.get(), VK_TRUE,std::numeric_limits<uint64_t>::max());
   }
 
@@ -312,7 +306,7 @@ VkResult VSwapchain::createSurface(VkInstance instance, void* hwnd, VkSurfaceKHR
 
 void VSwapchain::cleanupSwapchain() noexcept {
   // aquire is not a 'true' queue operation - have to wait explicitly on it
-  aquireFence.waitAll();
+  aquireFence.waitAll(acquireFenceReset ? frameId : uint32_t(-1));
   // wait for vkQueuePresent to finish, so we can delete semaphores
   // NOTE: maybe update to VK_KHR_present_wait ?
   device.presentQueue->waitIdle();
@@ -330,6 +324,7 @@ void VSwapchain::cleanupSwapchain() noexcept {
   swapChainExtent      = {};
   imgIndex             = 0;
   frameId              = 0;
+  acquireFenceReset    = false;
   }
 
 void VSwapchain::cleanupSurface() noexcept {
@@ -631,12 +626,13 @@ AbstractGraphicsApi::Texture* VSwapchain::currentBackBuffer(uint64_t timeoutMs) 
     const uint64_t maxMs   = std::numeric_limits<uint64_t>::max() / 1000000;
     const uint64_t timeout = timeoutMs < maxMs ? timeoutMs * 1000000 : std::numeric_limits<uint64_t>::max();
     const VkResult code    = implAcquireNextImage(timeout);
-    if(code == VK_TIMEOUT || code == VK_NOT_READY)
+    if(code==VK_TIMEOUT || code==VK_NOT_READY)
       return nullptr;
     if(code==VK_ERROR_DEVICE_LOST || code==VK_ERROR_SURFACE_LOST_KHR)
       vkAssert(code);
     if(isSwapchainLost(code))
       throw SwapchainSuboptimal();
+    vkAssert(code);
     currentSyncState = SyncState::S_Aquired;
     }
 
@@ -662,34 +658,39 @@ VkResult VSwapchain::implAcquireNextImage(uint64_t timeout) {
   auto dev = device.device.impl;
 
   const uint64_t start = Application::tickCount();
-  const VkFence  fences[2] = {aquireFence[frameId], presentFence[frameId]};
-  // We need to wait for any command-buffer that may reference aquireSem[] in the past
-  if(vkWaitForFences(dev, 2, fences, VK_TRUE, timeout) == VK_TIMEOUT)
-    return VK_TIMEOUT;
-  vkResetFences(dev, 1, &aquireFence[frameId]);
-
-  if(timeout != std::numeric_limits<uint64_t>::max()) {
+  const auto remaining = [start, timeout] {
+    if(timeout == std::numeric_limits<uint64_t>::max())
+      return timeout;
     const uint64_t spent = (Application::tickCount() - start) * 1000000;
-    timeout              = spent < timeout ? timeout - spent : 0;
+    return spent < timeout ? timeout - spent : 0;
+    };
+  if(!acquireFenceReset) {
+    const auto ready = vkWaitForFences(dev, 1, &aquireFence[frameId], VK_TRUE, timeout);
+    if(ready!=VK_SUCCESS)
+      return ready;
     }
+
+  // Wait for command buffers that may still reference the acquisition semaphore.
+  const auto ready = vkWaitForFences(dev, 1, &presentFence[frameId], VK_TRUE, remaining());
+  if(ready!=VK_SUCCESS)
+    return ready;
+
+  vkAssert(vkResetFences(dev, 1, &aquireFence[frameId]));
+  // If acquisition fails, the reset fence was never submitted.
+  acquireFenceReset = true;
 
   uint32_t id   = uint32_t(-1);
   VkResult code = vkAcquireNextImageDBG(device.device.impl,
                                         swapChain,
-                                        timeout,
+                                        remaining(),
                                         aquireSem[frameId],
                                         aquireFence[frameId],
                                         &id);
   if(code!=VK_SUCCESS && code!=VK_SUBOPTIMAL_KHR) {
-    // Failed acquisition leaves the fence unsignaled, including on fatal errors.
-    auto rc = vkxRevertFence(device.device.impl, &aquireFence[frameId]);
-    if(rc!=VK_SUCCESS)
-      std::terminate(); // unrecoverable
     return code;
     }
-  // presentFence is reset only once an image is acquired: a failed acquire leaves it signaled for the next one
-  vkResetFences(dev, 1, &presentFence[frameId]);
-
+  acquireFenceReset = false;
+  vkAssert(vkResetFences(dev, 1, &presentFence[frameId]));
   imgIndex = id;
   return code;
   }
