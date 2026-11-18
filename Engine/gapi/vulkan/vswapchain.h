@@ -33,6 +33,7 @@ class VSwapchain : public AbstractGraphicsApi::Swapchain {
     uint32_t                 h()      const override;
     void                     reset() override;
     auto                     currentBackBuffer(uint64_t timeoutMs) -> AbstractGraphicsApi::Texture* override;
+    auto                     tryCurrentBackBuffer() -> AbstractGraphicsApi::Texture* override { return currentBackBuffer(0); }
     void                     setHdr(bool enabled) override;
     bool                     isHdr() const override { return hdrActive; }
     float                    hdrMaxLuminance() const override { return hdrActive ? hdrPeak : 0.f; }
@@ -55,7 +56,7 @@ class VSwapchain : public AbstractGraphicsApi::Swapchain {
         FenceList& operator = (FenceList&& oth);
         ~FenceList();
 
-        void waitAll();
+        void waitAll(uint32_t skip = uint32_t(-1));
         VkFence& operator[](size_t i) { return data[i]; }
 
       private:
@@ -120,6 +121,7 @@ class VSwapchain : public AbstractGraphicsApi::Swapchain {
     uint32_t                 frameId  = 0;
     VTextureSwapchain        currentAtt;
     SyncState                currentSyncState = SyncState::S_Idle;
+    bool                     acquireFenceReset = false;
     bool                     hdrRequested = false;
     bool                     hdrActive = false;
     float                    hdrPeak = 0.f;
