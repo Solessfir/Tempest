@@ -410,41 +410,38 @@ VCompPipeline::VCompPipeline(VDevice& device, const VShader& comp)
   shader         = Detail::DSharedPtr<const VShader*>{&comp};
 
   VkDevice dev = device.device.impl;
-  try {
-    VkComputePipelineCreateInfo info = {};
-    info.sType        = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
-    info.stage.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-    info.stage.stage  = VK_SHADER_STAGE_COMPUTE_BIT;
-    info.stage.module = comp.impl;
-    info.stage.pName  = "main";
-    info.layout       = pipelineLayout;
-    if(layout.isUpdateAfterBind() && !device.props.hasDescriptorHeap) {
-      info.flags = VK_PIPELINE_CREATE_ALLOW_DERIVATIVES_BIT;
-      }
-    if(device.props.hasDescriptorHeap) {
-      mappingInfo.pNext = info.stage.pNext;
-      info.stage.pNext  = &mappingInfo;
-
-      createFlags2.pNext = info.pNext;
-      info.pNext         = &createFlags2;
-      }
-    std::unique_lock<std::mutex> pipelineGuard(device.pipelineCreationSync,std::defer_lock);
-    if(device.serializePipelineCreation)
-      pipelineGuard.lock();
-    const auto err = vkCreateComputePipelines(dev, VK_NULL_HANDLE, 1, &info, nullptr, &impl);
-    if(err!=VK_SUCCESS)
-      throw std::system_error(Tempest::GraphicsErrc::InvalidShaderModule, std::string(comp.dbgShortName()) + " (VkResult " + std::to_string(int(err)) + ")");
-
-    VkDebugMarkerObjectNameInfoEXT nameInfo = {VK_STRUCTURE_TYPE_DEBUG_MARKER_OBJECT_NAME_INFO_EXT};
-    nameInfo.objectType   = VK_DEBUG_REPORT_OBJECT_TYPE_PIPELINE_EXT;
-    nameInfo.object       = impl;
-    nameInfo.pObjectName  = comp.dbgShortName();
-    device.vkDebugMarkerSetObjectName(device.device.impl, &nameInfo);
+  // pipelineLayout belongs to the device's layout cache and other pipelines use it: a refused pipeline must not destroy it
+  VkComputePipelineCreateInfo info = {};
+  info.sType        = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
+  info.stage.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+  info.stage.stage  = VK_SHADER_STAGE_COMPUTE_BIT;
+  info.stage.module = comp.impl;
+  info.stage.pName  = "main";
+  info.layout       = pipelineLayout;
+  if(layout.isUpdateAfterBind() && !device.props.hasDescriptorHeap) {
+    info.flags = VK_PIPELINE_CREATE_ALLOW_DERIVATIVES_BIT;
     }
-  catch(...) {
-    vkDestroyPipelineLayout(dev,pipelineLayout,nullptr);
-    throw;
+  if(device.props.hasDescriptorHeap) {
+    mappingInfo.pNext = info.stage.pNext;
+    info.stage.pNext  = &mappingInfo;
+
+    createFlags2.pNext = info.pNext;
+    info.pNext         = &createFlags2;
     }
+  std::unique_lock<std::mutex> pipelineGuard(device.pipelineCreationSync,std::defer_lock);
+  if(device.serializePipelineCreation)
+    pipelineGuard.lock();
+  const auto err = vkCreateComputePipelines(dev, VK_NULL_HANDLE, 1, &info, nullptr, &impl);
+  if(err!=VK_SUCCESS) {
+    impl = VK_NULL_HANDLE;
+    throw std::system_error(Tempest::GraphicsErrc::InvalidShaderModule, std::string(comp.dbgShortName()) + " (VkResult " + std::to_string(int(err)) + ")");
+    }
+
+  VkDebugMarkerObjectNameInfoEXT nameInfo = {VK_STRUCTURE_TYPE_DEBUG_MARKER_OBJECT_NAME_INFO_EXT};
+  nameInfo.objectType   = VK_DEBUG_REPORT_OBJECT_TYPE_PIPELINE_EXT;
+  nameInfo.object       = impl;
+  nameInfo.pObjectName  = comp.dbgShortName();
+  device.vkDebugMarkerSetObjectName(device.device.impl, &nameInfo);
   }
 
 VCompPipeline::~VCompPipeline() {
