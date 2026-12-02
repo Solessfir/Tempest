@@ -169,6 +169,8 @@ VCommandBuffer::~VCommandBuffer() {
   if(impl!=nullptr) {
     vkFreeCommandBuffers(device.device.impl,pool.impl,1,&impl);
     }
+  if(!spare.empty())
+    vkFreeCommandBuffers(device.device.impl,pool.impl,uint32_t(spare.size()),spare.data());
 
   if(chunks.size()==0)
     return;
@@ -188,15 +190,15 @@ void VCommandBuffer::reset() {
   profileLabels.clear();
   vkAssert(vkResetCommandPool(device.device.impl,pool.impl,0));
 
-  SmallArray<VkCommandBuffer,MaxCmdChunks> flat(chunks.size());
   auto node = chunks.begin();
   if(chunks.size()>0) {
     impl = node->val[0].impl;
     vkResetCommandBuffer(impl,VK_COMMAND_BUFFER_RESET_RELEASE_RESOURCES_BIT);
     }
+  // Freeing and allocating every chunk each frame leaks GPU address space on some Mali drivers:
+  // the process ran out of it with std::bad_alloc after a few seconds of play
   for(size_t i=1; i<chunks.size(); ++i) {
-    auto cmd = node->val[i%chunks.chunkSize].impl;
-    vkFreeCommandBuffers(device.device.impl,pool.impl,1,&cmd);
+    spare.push_back(node->val[i%chunks.chunkSize].impl);
     if((i+1)%chunks.chunkSize==0)
       node = node->next;
     }
@@ -1180,13 +1182,7 @@ void VCommandBuffer::barrier(const AbstractGraphicsApi::SyncDesc& s, const Abstr
   auto cmd = impl;
   if(state==RenderPass) {
     if(chunks.size()==0) {
-      VkCommandBuffer cmdBuf = nullptr;
-      VkCommandBufferAllocateInfo allocInfo = {};
-      allocInfo.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-      allocInfo.commandPool        = pool.impl;
-      allocInfo.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-      allocInfo.commandBufferCount = 1;
-      vkAssert(vkAllocateCommandBuffers(device.device.impl,&allocInfo,&cmdBuf));
+      VkCommandBuffer cmdBuf = takeChunk();
 
       VkCommandBufferBeginInfo beginInfo = {};
       beginInfo.sType            = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -1265,15 +1261,26 @@ void VCommandBuffer::pushChunk() {
     }
   }
 
-void VCommandBuffer::newChunk() {
-  pushChunk();
-
+VkCommandBuffer VCommandBuffer::takeChunk() {
+  if(!spare.empty()) {
+    VkCommandBuffer ret = spare.back();
+    spare.pop_back();
+    return ret;
+    }
   VkCommandBufferAllocateInfo allocInfo = {};
   allocInfo.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
   allocInfo.commandPool        = pool.impl;
   allocInfo.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
   allocInfo.commandBufferCount = 1;
-  vkAssert(vkAllocateCommandBuffers(device.device.impl,&allocInfo,&impl));
+  VkCommandBuffer ret = VK_NULL_HANDLE;
+  vkAssert(vkAllocateCommandBuffers(device.device.impl,&allocInfo,&ret));
+  return ret;
+  }
+
+void VCommandBuffer::newChunk() {
+  pushChunk();
+
+  impl = takeChunk();
 
   VkCommandBufferBeginInfo beginInfo = {};
   beginInfo.sType            = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;

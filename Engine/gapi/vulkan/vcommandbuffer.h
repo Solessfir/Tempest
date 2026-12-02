@@ -102,6 +102,8 @@ class VCommandBuffer:public AbstractGraphicsApi::CommandBuffer {
       VkCommandBuffer impl = nullptr;
       };
     Detail::SmallList<Chunk,32>     chunks;
+    // Chunks of earlier recordings, reset with the pool and recorded into again
+    std::vector<VkCommandBuffer>    spare;
     std::vector<VTextureSwapchain*> swapchainSync;
 
   protected:
@@ -118,6 +120,7 @@ class VCommandBuffer:public AbstractGraphicsApi::CommandBuffer {
 
     void pushChunk();
     void newChunk();
+    VkCommandBuffer takeChunk();
 
     void bindVbo(const VBuffer& vbo, size_t stride);
     void implSetUniforms(const PipelineStage st);
