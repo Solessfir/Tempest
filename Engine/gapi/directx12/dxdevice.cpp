@@ -105,6 +105,11 @@ DxDevice::DxDevice(IDXGIAdapter1& adapter, const ApiEntry& dllApi)
     arg.Type              = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW;
     dxAssert(device->CreateCommandSignature(&desc, nullptr, uuid<ID3D12CommandSignature>(), reinterpret_cast<void**>(&drawIndirectSgn)));
 
+    desc.ByteStride       = sizeof(D3D12_DRAW_INDEXED_ARGUMENTS);
+    desc.NumArgumentDescs = 1;
+    arg.Type              = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW_INDEXED;
+    dxAssert(device->CreateCommandSignature(&desc, nullptr, uuid<ID3D12CommandSignature>(), reinterpret_cast<void**>(&drawIndexedIndirectSgn)));
+
     if(props.meshlets.meshShader) {
       desc.ByteStride       = sizeof(D3D12_DISPATCH_MESH_ARGUMENTS);
       desc.NumArgumentDescs = 1;

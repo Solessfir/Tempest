@@ -171,6 +171,17 @@ void Encoder<Tempest::CommandBuffer>::drawIndirect(const StorageBuffer& indirect
   impl->drawIndirect(*indirect.impl.impl.handler, offset);
   }
 
+void Encoder<Tempest::CommandBuffer>::implDrawIndexedIndirect(const StorageBuffer& ibo, Detail::IndexClass index,
+                                                              const StorageBuffer& indirect, size_t offset) {
+  if(state.stage!=Rendering)
+    throw std::system_error(Tempest::GraphicsErrc::DrawCallWithoutFbo);
+  if(offset%4 != 0)
+    throw std::system_error(Tempest::GraphicsErrc::InvalidStorageBuffer); //TODO: error code
+  if(!ibo.impl.impl)
+    return;
+  impl->drawIndexedIndirect(*ibo.impl.impl.handler, index, *indirect.impl.impl.handler, offset);
+  }
+
 void Encoder<Tempest::CommandBuffer>::dispatchMesh(size_t x, size_t y, size_t z) {
   if(state.stage!=Rendering)
     throw std::system_error(Tempest::GraphicsErrc::DrawCallWithoutFbo);

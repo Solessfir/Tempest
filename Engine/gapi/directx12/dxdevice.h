@@ -356,6 +356,7 @@ class DxDevice : public AbstractGraphicsApi::Device {
     uint64_t                    cmdProgress = 0;
 
     ComPtr<ID3D12CommandSignature> drawIndirectSgn;
+    ComPtr<ID3D12CommandSignature> drawIndexedIndirectSgn;
     ComPtr<ID3D12CommandSignature> drawMeshIndirectSgn;
     ComPtr<ID3D12CommandSignature> dispatchIndirectSgn;
 

@@ -691,6 +691,20 @@ void VCommandBuffer::drawIndirect(const AbstractGraphicsApi::Buffer& indirect, s
   vkCmdDrawIndirect(impl, ind.impl, VkDeviceSize(offset), 1, 0);
   }
 
+void VCommandBuffer::drawIndexedIndirect(const AbstractGraphicsApi::Buffer& iibo, Detail::IndexClass cls,
+                                         const AbstractGraphicsApi::Buffer& indirect, size_t offset) {
+  const VBuffer& ibo = reinterpret_cast<const VBuffer&>(iibo);
+  const VBuffer& ind = reinterpret_cast<const VBuffer&>(indirect);
+
+  // block future writers & synchronize prior compute writes before render pass
+  resState.onUavUsage(ind.nonUniqId, NonUniqResId::I_None, PipelineStage::S_Indirect);
+  resState.onUavUsage(ibo.nonUniqId, NonUniqResId::I_None, PipelineStage::S_Graphics);
+  vkCmdBindIndexBuffer(impl, ibo.impl, 0, nativeFormat(cls));
+  implSetUniforms(PipelineStage::S_Graphics);
+  implSetPushData(PipelineStage::S_Graphics);
+  vkCmdDrawIndexedIndirect(impl, ind.impl, VkDeviceSize(offset), 1, 0);
+  }
+
 void VCommandBuffer::dispatchMesh(size_t x, size_t y, size_t z) {
   implSetUniforms(PipelineStage::S_Graphics);
   implSetPushData(PipelineStage::S_Graphics);

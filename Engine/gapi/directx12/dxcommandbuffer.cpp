@@ -1064,6 +1064,26 @@ void DxCommandBuffer::drawIndirect(const AbstractGraphicsApi::Buffer& indirect, 
   impl->ExecuteIndirect(sign, 1, ind.impl.get(), UINT64(offset), nullptr, 0);
   }
 
+void DxCommandBuffer::drawIndexedIndirect(const AbstractGraphicsApi::Buffer& iibo, Detail::IndexClass cls,
+                                          const AbstractGraphicsApi::Buffer& indirect, size_t offset) {
+  const DxBuffer& ibo  = reinterpret_cast<const DxBuffer&>(iibo);
+  const DxBuffer& ind  = reinterpret_cast<const DxBuffer&>(indirect);
+  auto&           sign = dev.drawIndexedIndirectSgn.get();
+
+  D3D12_INDEX_BUFFER_VIEW iview;
+  iview.BufferLocation = ibo.impl.get()->GetGPUVirtualAddress();
+  iview.SizeInBytes    = ibo.sizeInBytes;
+  iview.Format         = nativeFormat(cls);
+  impl->IASetIndexBuffer(&iview);
+
+  // block future writers
+  resState.onUavUsage(ind.nonUniqId, NonUniqResId::I_None, PipelineStage::S_Indirect);
+  resState.onUavUsage(ibo.nonUniqId, NonUniqResId::I_None, PipelineStage::S_Graphics);
+  implSetUniforms(PipelineStage::S_Graphics);
+  implSetPushData(PipelineStage::S_Graphics);
+  impl->ExecuteIndirect(sign, 1, ind.impl.get(), UINT64(offset), nullptr, 0);
+  }
+
 void DxCommandBuffer::dispatchMesh(size_t x, size_t y, size_t z) {
   implSetUniforms(PipelineStage::S_Graphics);
   implSetPushData(PipelineStage::S_Graphics);

@@ -102,6 +102,9 @@ class Encoder<Tempest::CommandBuffer> {
          { implDraw(vbo.impl,sizeof(T),ibo.impl,Detail::indexCls<I>(),offset,count,firstInstance,instanceCount); }
 
     void drawIndirect(const StorageBuffer& indirect, size_t offset);
+    template<class I = uint32_t>
+    void drawIndexedIndirect(const StorageBuffer& ibo, const StorageBuffer& indirect, size_t offset)
+      { implDrawIndexedIndirect(ibo, Detail::indexCls<I>(), indirect, offset); }
 
     void dispatchMesh(size_t x, size_t y=1, size_t z=1);
     void dispatchMeshIndirect(const StorageBuffer& indirect, size_t offset);
@@ -148,6 +151,8 @@ class Encoder<Tempest::CommandBuffer> {
     void         implDraw(const Detail::VideoBuffer& vbo, size_t stride, size_t offset, size_t size, size_t firstInstance, size_t instanceCount);
     void         implDraw(const Detail::VideoBuffer& vbo, size_t stride, const Detail::VideoBuffer &ibo, Detail::IndexClass index,
                           size_t offset, size_t size, size_t firstInstance, size_t instanceCount);
+    void         implDrawIndexedIndirect(const StorageBuffer& ibo, Detail::IndexClass index,
+                                         const StorageBuffer& indirect, size_t offset);
     void         implBindBuffer(size_t id, const Detail::VideoBuffer& buf);
 
   friend class CommandBuffer;
