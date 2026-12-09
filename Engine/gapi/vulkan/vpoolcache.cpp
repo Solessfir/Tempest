@@ -250,18 +250,19 @@ VkDescriptorSet VPoolCache::allocDescSet(VkDescriptorPool pool, VkDescriptorSetL
   return desc;
   }
 
-VPoolCache::Inst VPoolCache::allocBindless(const PushBlock& pb, const LayoutDesc& layout, const Bindings& srcBinding) {
-  Bindings binding = {};
-  binding.array = srcBinding.array & layout.active;
-  for(uint32_t mask = layout.active; mask!=0;) {
+static bool matchesActive(const Bindings& a, const Bindings& b, uint32_t active) {
+  if(((a.array ^ b.array) & active)!=0)
+    return false;
+  for(uint32_t mask = active; mask!=0;) {
     const int i = std::countr_zero(mask);
     mask ^= (1u << i);
-    binding.data  [i] = srcBinding.data  [i];
-    binding.smp   [i] = srcBinding.smp   [i];
-    binding.map   [i] = srcBinding.map   [i];
-    binding.offset[i] = srcBinding.offset[i];
+    if(a.data[i]!=b.data[i] || a.smp[i]!=b.smp[i] || a.map[i]!=b.map[i] || a.offset[i]!=b.offset[i])
+      return false;
     }
+  return true;
+  }
 
+VPoolCache::Inst VPoolCache::allocBindless(const PushBlock& pb, const LayoutDesc& layout, const Bindings& binding) {
   auto lx = layout;
   for(uint32_t mask = lx.runtime; mask!=0;) {
     const int i = std::countr_zero(mask);
@@ -277,6 +278,13 @@ VPoolCache::Inst VPoolCache::allocBindless(const PushBlock& pb, const LayoutDesc
   std::lock_guard<std::mutex> guard(sync);
   for(auto& i:descriptors) {
     if(i.dLay!=ret.dLay || i.bindings!=binding)
+      continue;
+    ret.set = i.set;
+    return ret;
+    }
+
+  for(auto& i:descriptors) {
+    if(i.dLay!=ret.dLay || !matchesActive(i.bindings, binding, layout.active))
       continue;
     ret.set = i.set;
     return ret;
