@@ -692,6 +692,7 @@ void VDevice::deviceProps(VkInstance instance, const bool hasDeviceFeatures2, Vk
     }
 
   std::memcpy(props.name,devP.deviceName,sizeof(props.name));
+  props.driverVersion = devP.driverVersion;
 
   props.vbo.maxAttribs    = size_t(devP.limits.maxVertexInputAttributes);
   props.vbo.maxStride     = size_t(devP.limits.maxVertexInputBindingStride);

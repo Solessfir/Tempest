@@ -396,6 +396,7 @@ namespace Tempest {
         public:
           char       name[256] = {};
           DeviceType type = DeviceType::Unknown;
+          uint32_t   driverVersion = 0; // as the driver reports it, the encoding is vendor-specific
 
           struct {
             bool firstVertex   = false;
