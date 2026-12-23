@@ -5,7 +5,7 @@
 Crossplatform 3d engine.
 (work in progress)
 
-Tempest is an open-source, simple, cross-platform graphics engine written in modern C++17.  
+Tempest is an open-source, cross-platform graphics engine written in C++20.
 Main idea behind this engine is to provide a low-level GPU-programming concepts, like Ubo, Vbo, Ssbo, in convenient C++ packaging, with RAII, types and templates. 
 
 ### Features
@@ -52,6 +52,14 @@ pm.save(outImg);
 ### Android builds
 
 The [Android packaging example](Examples/Android/README.md) uses `add_android_apk` in the application's existing CMake project to generate a single Gradle build. It uses Android's built-in NativeActivity; the Tempest Android backend is separate work. Desktop builds do not require Java, the Android SDK or Gradle.
+
+### Game controllers
+
+`GameController` provides connection handles, queued button transitions and current
+stick/trigger values. Copies and repeated enumeration of one connection compare
+equal and share their event queue. The macOS backend uses GameController independently of
+Tempest windows. Other platforms currently enumerate no controllers.
+See [the controller API documentation](docs/game-controller.md).
 
 ### Ecosystem
 During development various issues of Vulkan stack been found, reported and some were fixed. 

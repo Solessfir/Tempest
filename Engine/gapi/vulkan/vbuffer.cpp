@@ -34,7 +34,7 @@ VBuffer& VBuffer::operator=(VBuffer&& other) {
 void VBuffer::update(const void* data, size_t off, size_t size) {
   auto& dx = *alloc->device();
 
-  if(T_LIKELY(page.page->hostVisible)) {
+  if(page.page->hostVisible) [[likely]] {
     alloc->update(*this,data,off,size);
     return;
     }
@@ -65,7 +65,7 @@ void VBuffer::update(const void* data, size_t off, size_t size) {
 void VBuffer::read(void* out, size_t off, size_t size) {
   auto& dx = *alloc->device();
 
-  if(T_LIKELY(page.page->hostVisible)) {
+  if(page.page->hostVisible) [[likely]] {
     alloc->read(*this,out,off,size);
     return;
     }
@@ -85,7 +85,7 @@ void VBuffer::read(void* out, size_t off, size_t size) {
 void VBuffer::fill(uint32_t data, size_t off, size_t size) {
   auto& dx = *alloc->device();
 
-  if(T_LIKELY(page.page->hostVisible)) {
+  if(page.page->hostVisible) [[likely]] {
     alloc->fill(*this,data,off,size);
     return;
     }

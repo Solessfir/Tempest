@@ -62,6 +62,7 @@ if(TEMPEST_BUILD_SHARED)
 else()
   add_library(${PROJECT_NAME} STATIC)
 endif()
+target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_20)
 
 ### Target platform
 if(WIN32)
@@ -355,6 +356,9 @@ file(GLOB_RECURSE SOURCES
 
 if(APPLE OR IOS)
   enable_language(OBJCXX)
+  set_target_properties(${PROJECT_NAME} PROPERTIES
+    OBJCXX_STANDARD ${CMAKE_CXX_STANDARD}
+    OBJCXX_STANDARD_REQUIRED ON)
   file(GLOB_RECURSE ObjCSOURCES
     "*.mm"
     "**/*.mm")
@@ -379,7 +383,7 @@ elseif(IOS)
   #NOTE: use -DCMAKE_SYSTEM_NAME=iOS on first configure
   target_link_libraries(${PROJECT_NAME} PRIVATE "-framework UiKit" "-framework Foundation" "-framework QuartzCore" "-framework Metal")
 elseif(APPLE)
-  target_link_libraries(${PROJECT_NAME} PRIVATE "-framework AppKit" "-framework QuartzCore" "-framework Metal")
+  target_link_libraries(${PROJECT_NAME} PRIVATE "-framework AppKit" "-framework QuartzCore" "-framework Metal" "-weak_framework GameController")
 elseif(ANDROID)
   target_link_libraries(${PROJECT_NAME} PRIVATE native_app_glue android dl log)
   target_link_options(${PROJECT_NAME} INTERFACE "-Wl,-u,main" "-Wl,--export-dynamic-symbol=main")

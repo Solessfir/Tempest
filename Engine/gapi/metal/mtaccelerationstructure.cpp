@@ -5,8 +5,6 @@
 #include "mtdevice.h"
 #include "mtbuffer.h"
 
-#include "utility/compiller_hints.h"
-
 #include <Tempest/Log>
 #include <unordered_map>
 
@@ -38,7 +36,7 @@ void MtBlasBuildCtx::pushGeometry(MtDevice& dx,
   }
 
 void MtBlasBuildCtx::bake() {
-  auto geoArr = NsPtr<NS::Array>(NS::Array::array(geo.data(), geo.size()));
+  auto geoArr = NsPtr<NS::Array>::retain(NS::Array::array(geo.data(), geo.size()));
   desc = NsPtr<MTL::PrimitiveAccelerationStructureDescriptor>::init();
   desc->setGeometryDescriptors(geoArr.get());
   desc->setUsage(MTL::AccelerationStructureUsageNone);
@@ -126,7 +124,7 @@ MtTopAccelerationStructure::MtTopAccelerationStructure(MtDevice& dx, const RtIns
   if(instances->storageMode()==MTL::StorageModeManaged)
     instances->didModifyRange(NS::Range(0,instances->length()));
 
-  auto asArray = NsPtr<NS::Array>(NS::Array::array(reinterpret_cast<NS::Object**>(blas.data()), blas.size()));
+  auto asArray = NsPtr<NS::Array>::retain(NS::Array::array(reinterpret_cast<NS::Object**>(blas.data()), blas.size()));
   auto desc    = NsPtr<MTL::InstanceAccelerationStructureDescriptor>::init();
   desc->setInstanceDescriptorBuffer(instances.get());
   desc->setInstanceDescriptorBufferOffset(0);

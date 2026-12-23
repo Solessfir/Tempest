@@ -621,7 +621,7 @@ void Widget::implRegisterSCut(Shortcut* s) {
 
 void Widget::implUnregisterSCut(Shortcut* s) {
   std::lock_guard<std::recursive_mutex> guard(syncSCuts);
-  sCuts.resize( size_t(std::remove( sCuts.begin(), sCuts.end(), s ) - sCuts.begin()) );
+  std::erase(sCuts, s);
   }
 
 void Widget::paintEvent(PaintEvent&) {

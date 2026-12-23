@@ -13,6 +13,10 @@
 #include "utility/spinlock.h"
 #include "builtin_fonts.h"
 
+#if defined(__OSX__)
+#include "controller/macoscontrollerapi.h"
+#endif
+
 using namespace Tempest;
 using namespace Tempest::Detail;
 
@@ -198,4 +202,13 @@ void Application::implAddTimer(Timer &t) {
 
 void Application::implDelTimer(Timer &t) {
   impl.delTimer(t);
+  }
+
+auto Application::controllers() -> std::vector<GameController> {
+#if defined(__OSX__)
+  static MacosControllerApi api;
+  return api.controllers();
+#else
+  return {};
+#endif
   }
