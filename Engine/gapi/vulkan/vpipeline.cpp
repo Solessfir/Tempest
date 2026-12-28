@@ -325,13 +325,21 @@ VkPipeline VPipeline::initGraphicsPipeline(VDevice& device,
   std::unique_lock<std::mutex> pipelineGuard(device.pipelineCreationSync,std::defer_lock);
   if(device.serializePipelineCreation)
     pipelineGuard.lock();
-  const auto err = vkCreateGraphicsPipelines(device.device.impl,VK_NULL_HANDLE,1,&pipelineInfo,nullptr,&graphicsPipeline);
+  std::string names;
+  for(size_t i=0; i<5; ++i)
+    if(shaders[i].handler!=nullptr)
+      names += std::string(names.empty() ? "" : ", ") + shaders[i].handler->dbgShortName();
+
+  auto err = vkCreateGraphicsPipelines(device.device.impl,VK_NULL_HANDLE,1,&pipelineInfo,nullptr,&graphicsPipeline);
+  if(err==VK_ERROR_UNKNOWN && !device.props.hasDescriptorHeap) {
+    // PowerVR compilers reject some valid shaders, the unoptimized path may still accept them
+    pipelineInfo.flags |= VK_PIPELINE_CREATE_DISABLE_OPTIMIZATION_BIT;
+    err = vkCreateGraphicsPipelines(device.device.impl,VK_NULL_HANDLE,1,&pipelineInfo,nullptr,&graphicsPipeline);
+    if(err==VK_SUCCESS)
+      Log::i("Pipeline built without optimizations: ",names);
+    }
   if(err!=VK_SUCCESS) {
     // Drivers reject some pipelines without a validation error; the shader names tell which one
-    std::string names;
-    for(size_t i=0; i<5; ++i)
-      if(shaders[i].handler!=nullptr)
-        names += std::string(names.empty() ? "" : ", ") + shaders[i].handler->dbgShortName();
     throw std::system_error(Tempest::GraphicsErrc::InvalidShaderModule, names + " (VkResult " + std::to_string(int(err)) + ")");
     }
   return graphicsPipeline;
