@@ -546,6 +546,7 @@ namespace Tempest {
       struct Pipeline:Shared {
         virtual IVec3  workGroupSize() const = 0;
         virtual size_t sizeofBuffer(size_t id, size_t arraylen) const = 0;
+        virtual void   build(const TextureFormat* color, size_t colorCount, TextureFormat depth) { (void)color; (void)colorCount; (void)depth; }
         };
       struct CompPipeline:Shared {
         virtual IVec3  workGroupSize() const = 0;

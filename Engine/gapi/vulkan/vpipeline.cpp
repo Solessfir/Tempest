@@ -112,6 +112,20 @@ size_t VPipeline::sizeofBuffer(size_t id, size_t arraylen) const {
   return layout.sizeofBuffer(id, arraylen);
   }
 
+void VPipeline::build(const TextureFormat* color, size_t colorCount, TextureFormat depth) {
+  if(!device.props.hasDynRendering)
+    return;
+  VkFormat frm[MaxFramebufferAttachments] = {};
+  for(size_t i=0; i<colorCount; ++i)
+    frm[i] = nativeFormat(color[i]);
+
+  VkPipelineRenderingCreateInfoKHR info = {VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR};
+  info.colorAttachmentCount    = uint32_t(colorCount);
+  info.pColorAttachmentFormats = frm;
+  info.depthAttachmentFormat   = depth==TextureFormat::Undefined ? VK_FORMAT_UNDEFINED : nativeFormat(depth);
+  instance(info,VK_NULL_HANDLE,pipelineLayout,defaultStride);
+  }
+
 const VShader* VPipeline::findShader(ShaderReflection::Stage sh) const {
   for(auto& i:modules)
     if(i.handler!=nullptr && i.handler->stage==sh) {

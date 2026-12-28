@@ -4,6 +4,8 @@
 
 #include "../utility/dptr.h"
 
+#include <initializer_list>
+
 namespace Tempest {
 
 class Device;
@@ -22,6 +24,9 @@ class RenderPipeline final {
     bool isEmpty() const { return impl.handler==nullptr; }
 
     size_t sizeofBuffer(size_t layoutBind, size_t arraylen = 0) const;
+
+    /// Compiles the pipeline for these attachments, which otherwise happens on the first draw. Throws if the driver rejects it.
+    void   build(std::initializer_list<TextureFormat> color, TextureFormat depth = TextureFormat::Undefined) const;
 
   private:
     RenderPipeline(Detail::DSharedPtr<AbstractGraphicsApi::Pipeline*>&& p);

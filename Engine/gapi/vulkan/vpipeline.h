@@ -48,6 +48,7 @@ class VPipeline : public AbstractGraphicsApi::Pipeline {
 
     IVec3              workGroupSize() const override;
     size_t             sizeofBuffer(size_t id, size_t arraylen) const override;
+    void               build(const TextureFormat* color, size_t colorCount, TextureFormat depth) override;
 
   private:
     struct InstRp : Inst {
