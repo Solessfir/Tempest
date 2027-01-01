@@ -164,6 +164,7 @@ class VCommandBuffer:public AbstractGraphicsApi::CommandBuffer {
     VkBuffer                                curVbo          = VK_NULL_HANDLE;
     size_t                                  vboStride       = 0;
     VkPipelineLayout                        pipelineLayout  = VK_NULL_HANDLE;
+    bool                                    hasDrawPipeline = false; // bound in the current chunk
 
     bool                                    isDbgRegion = false;
 

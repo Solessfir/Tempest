@@ -214,6 +214,7 @@ void VCommandBuffer::reset() {
 void VCommandBuffer::begin(SyncHint hint) {
   state  = Idle;
   curVbo = VK_NULL_HANDLE;
+  hasDrawPipeline = false;
   pushData.size  = 0;
   pushData.durty = true;
   if(chunks.size()>0)
@@ -370,6 +371,11 @@ void VCommandBuffer::endRendering() {
   resState.endRendering(*this);
 
   state = PostRenderPass;
+
+  // Adreno 618 (driver 512.502) applies the scissor on the next dispatch too, and crashes there when no graphics
+  // pipeline is bound: after a pass without draws the dispatch goes to a command buffer that has no scissor
+  if(!hasDrawPipeline)
+    newChunk();
   }
 
 void VCommandBuffer::setPipeline(AbstractGraphicsApi::Pipeline& p) {
@@ -381,6 +387,7 @@ void VCommandBuffer::setPipeline(AbstractGraphicsApi::Pipeline& p) {
     auto rp   = (passRp!=nullptr ? passRp->pass : VK_NULL_HANDLE);
     auto inst = px.instance(passDyn, rp, VK_NULL_HANDLE, px.defaultStride);
     vkCmdBindPipeline(impl, VK_PIPELINE_BIND_POINT_GRAPHICS, inst);
+    hasDrawPipeline = true;
 
     pushData.durty  = pushData.durty || px.pb.size!=prevPushSize;
     bindings.durty  = bindings.durty || px.pb.size!=prevPushSize;
@@ -575,7 +582,8 @@ void VCommandBuffer::implSetUniforms(const PipelineStage st) {
     auto  rp   = (passRp!=nullptr ? passRp->pass : VK_NULL_HANDLE);
     auto  inst = pso.instance(passDyn, rp, pipelineLayout, vboStride);
     vkCmdBindPipeline(impl, bindPoint, inst);
-    pushData.durty = true;
+    hasDrawPipeline = true;
+    pushData.durty  = true;
     }
   else if(pLay!=pipelineLayout && st==PipelineStage::S_Compute) {
     pipelineLayout = pLay;
@@ -1313,9 +1321,10 @@ void VCommandBuffer::newChunk() {
   beginInfo.pInheritanceInfo = nullptr;
   vkAssert(vkBeginCommandBuffer(impl,&beginInfo));
 
-  curVbo         = VK_NULL_HANDLE;
-  pushData.durty = true;
-  bindings.durty = true;
+  curVbo          = VK_NULL_HANDLE;
+  hasDrawPipeline = false;
+  pushData.durty  = true;
+  bindings.durty  = true;
   pushDescriptors.onNextCmdChunk();
   }
 
