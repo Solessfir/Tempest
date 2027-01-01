@@ -14,6 +14,11 @@
 using namespace Tempest;
 using namespace Tempest::Detail;
 
+#if defined(__ANDROID__)
+// Memory is shared with the system: the unused rest of a larger page is missed elsewhere
+static constexpr uint32_t PageSize = 32*1024*1024;
+#endif
+
 static NonUniqResId nextId(){
   static std::atomic_uint32_t i = {};
   uint32_t ix = i.fetch_add(1) % 32;
@@ -30,6 +35,9 @@ VAllocator::~VAllocator() {
 void VAllocator::setDevice(VDevice &d) {
   dev             = d.device.impl;
   provider.device = &d;
+#if defined(__ANDROID__)
+  allocator.setDefaultPageSize(PageSize);
+#endif
   }
 
 VDevice* VAllocator::device() {
@@ -79,6 +87,14 @@ void VAllocator::Provider::free(VAllocator::Provider::DeviceMemory m, size_t siz
   // reused memory gets mapped again by its new page
   if(mapped!=nullptr)
     vkUnmapMemory(device->device.impl,m);
+
+#if defined(__ANDROID__)
+  if(size>PageSize) {
+    vkFreeMemory(device->device.impl,m,nullptr);
+    lastFree = VK_NULL_HANDLE;
+    return;
+    }
+#endif
 
   lastFree = m;
   lastSize = size;
