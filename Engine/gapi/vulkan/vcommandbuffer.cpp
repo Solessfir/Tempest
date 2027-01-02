@@ -390,7 +390,7 @@ void VCommandBuffer::setPipeline(AbstractGraphicsApi::Pipeline& p) {
     hasDrawPipeline = true;
 
     pushData.durty  = pushData.durty || px.pb.size!=prevPushSize;
-    bindings.durty  = bindings.durty || px.pb.size!=prevPushSize;
+    bindings.durty  = true; // heap indices are packed per pipeline layout
     curDrawPipeline = &px;
     vboStride       = px.defaultStride;
     pipelineLayout  = VK_NULL_HANDLE;
